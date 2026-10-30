@@ -2,6 +2,8 @@
 
 Claude Code plugin for [seqout.org](https://seqout.org). It connects the seqout MCP server and adds ten skills for finding, checking and retrieving public sequencing data from GEO, SRA, ENA, DDBJ, ArrayExpress and GSA. The server is read-only and needs no account or API key.
 
+Add it to your Claude: https://claude.ai/directory/seqout
+
 ## Install
 
 ```
