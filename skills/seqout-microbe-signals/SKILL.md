@@ -21,46 +21,54 @@ A detection means reads match a reference sequence. It does not diagnose infecti
 
 - Finding samples that carry a virus or bacterium (for example HPV in cervical single-cell data).
 - Asking which organisms are common in a tissue and which are likely contaminants.
-- Screening one study for cell-culture contamination or reagent background.
+- Screening one study for cell-culture contamination, reagent background or retroviral carryover.
 
 ## Workflow
 
-1. Corpus and tissue level: `get_pentimento_overview` (sex, assay and microbe totals, top microbes) and `get_tissue_microbes` (detection rate per tissue and organism, over samples that were actually quantified). Cells need at least 2 contributing studies and a tissue with at least 200 screened samples.
-2. Sample level: `search_enriched_samples` with a `microbe*` filter (see `seqout-build-cohort`). Any `microbe*` filter both restricts the cohort to samples with a matching detection and attaches per-sample quantification: `microbe_n_detections`, `microbe_reads`, `microbe_kmer_mass`, `microbe_max_breadth_frac` and a `microbes` array.
-   - `microbe` is a substring on the organism name, so `papillomavirus` catches every HPV type.
-   - `microbe_class="pathogen"` covers "any bacterial infection". Tighten with `microbe_min_breadth`, `microbe_min_kmer_mass` and `microbe_validated_only`.
-   - Route infection questions here, not to `has_viral_reads` or `has_bacterial_reads`. Those read a precomputed column on a small subset and understate the cohort by more than 10x.
-   - `microbe_tier` sets the breadth floor: `high_breadth` (strict, confident calls), `low_breadth` (default) or `any` (no floor, mostly trace k-mer noise, use only when asked).
-3. One study: `get_project_single_cell` for per-sample presence flags, or `search_enriched_samples(study_accession=..., microbe=...)` for per-organism reads, k-mer mass and breadth. Its aggregates cover every detection, even when the `microbes` array is truncated at 50 rows.
-4. Full detail: `download_pentimento_detections_csv(accession)` returns one CSV row per sample per organism. A screened sample with nothing found gets one row with an empty organism, so absence is distinguishable from never scanned. `all_rows=true` includes trace and background hits.
+1. Corpus and tissue level:
+   - `get_pentimento_overview` returns corpus-wide sex, assay and microbe totals plus top microbes.
+   - `get_tissue_microbes` returns paginated, filterable detection rates per `(cohort, tissue, organism)` over Pentimento-quantified samples (`studies >= 2`, `screened >= 200`), with `positives_confirmed` giving the high-breadth subset. Always select one `cohort` at a time (`human`, `mouse`, or `all`), because each cohort uses a different `screened` denominator; pass `exclude_background=true` to drop background, culture and endogenous rows.
+2. Sample level:
+   - `search_enriched_samples` with a `microbe*` or `hpv_type` filter (see `seqout-build-cohort`). Any `microbe*` filter restricts to matching detections and attaches per-sample quantification (`microbe_n_detections`, `microbe_reads`, `microbe_kmer_mass`, `microbe_max_breadth_frac`, `microbes` and `microbes_truncated`).
+   - `microbe` is a substring on the organism name (so `papillomavirus` catches every HPV type), and `hpv_type` filters by HPV subtype (for example `"16"`).
+   - `microbe_class` accepts `virus`, `pathogen` (bacterial pathogens only), `culture`, `kitome`, `flora`, `parasite` and `vector`. Do not use `microbe_class="pathogen"` for viruses — use `microbe_class="virus"`.
+   - `microbe_tier` sets the breadth floor: `low_breadth` (default, >=1% bacterial breadth), `high_breadth` (strict, confident calls) or `any` (no floor, mostly trace k-mer noise — use only when asked).
+3. One study:
+   - `get_project_single_cell(accession, view="samples")` returns per-sample presence flags and `detections` entries with `tier` (`high_breadth`, `low_breadth` or `trace`), breadth, reads and `kmer_mass`. By default, the only `trace` entries returned are non-background viral hits.
+   - Pass `all_rows=true` to `get_project_single_cell` for full microbial provenance (every panel organism, including bacterial and background trace rows). Compare returned samples against `n_samples_detailed` if paginated.
+   - Alternatively, call `search_enriched_samples(study_accession=..., microbe=...)` for filtered per-organism quantification; aggregates cover every detection even when `microbes_truncated=true` caps the `microbes` array at 50 rows.
+   - Note: full study CSV downloads are REST/CLI-only (`seqout pentimento ACC --save-to file.tsv`; in Python/R, `microbe_detections()` / `MicrobeDetections()` flattens an existing cohort locally — see `seqout-cli-parquet`).
 
 ## Wording the result
 
 - Write "reference signal consistent with X", never "infected with X".
-- Breadth is a fraction of the genome. Viral genomes are about 250x smaller than bacterial ones, so the same percentage is much weaker evidence for a virus. Never compare a viral and a bacterial breadth number directly.
-- Low-breadth bacterial rows are only modestly enriched over reagent and skin-flora background, and high-breadth rows more so. Report the tier with every count.
-- Culture contaminants (such as Mycoplasma) and vector-derived E. coli signal dominate raw bacterial counts. Report `class`, `is_background` and `is_endogenous` beside every rate. Those organisms indicate contamination or host genome, not infection.
+- Breadth is a fraction of the reference genome. Viral genomes are roughly 250x smaller than bacterial ones, so the same percentage is much weaker evidence for a virus. Never compare a viral and a bacterial breadth number directly.
+- Presence flags require unitigs across >=20% of a reference (>=50% for `MLV`, `MMTV`, `HIV1` and `HTLV1`), with no UMI or replicate confirmation.
+- Herpesviruses are excluded from the default viral evidence tiers (with a >=50% breadth backstop), so absence at default tiers is not evidence of absence for herpesviruses; check `all_rows=true` or `microbe_tier="any"` when looking specifically for herpesviruses.
+- Low-breadth bacterial rows are only modestly enriched over reagent and skin-flora background, and high-breadth rows more so. Report the `tier` with every count.
+- Culture contaminants (such as Mycoplasma) and vector-derived *E. coli* signal dominate raw bacterial counts. Report `class`, `is_background` and `is_endogenous` beside every rate.
+- `is_endogenous` marks mouse endogenous retroviruses (`MLV`, `MMTV`) — indicating host genome signal in mouse or murine/retroviral-vector carryover when seen in human, not infection (and lentiviral vectors / `HIV1` / `HTLV1` are similarly held to the 50% gate).
 - `spike_in_control` (PhiX), `negative_control` and `bacterial_background` are controls or reagent flora. Keep them out of viral and bacterial totals.
-- A flag means unitigs aligned across a sizeable share of a panel reference, with no raw-read, UMI or replicate confirmation.
-- NULL means unmeasured, not absent. An empty list means measured and nothing found. Only the empty list supports an absence call.
-- `kmer_mass` is a relative proxy within a run. Do not report it as an absolute count.
+- NULL or `measurable` false means unmeasured, not absent. An empty list (`[]`) means measured and nothing found. Only the empty list supports an absence call.
+- `kmer_mass` is a relative proxy within one run. Do not report it as an absolute read count.
 
 ## Example requests
 
 - "List cervical single-cell RNA-seq samples with HPV quantification."
-- "Which organisms show up most often in human gut samples, and which are likely contaminants?"
-- "Which tissues carry SARS-CoV-2 reads, and at what rate?"
+- "Which organisms show up most often in human gut tissue samples, and which are likely contaminants?"
+- "Which human tissues carry SARS-CoV-2 reads, and at what rate?"
+- "Check GSE123456 for Mycoplasma or background reagent contamination across all panel organisms."
 
 ## Explaining results
 
-State the tier and filters used, the number of samples and studies, and the caveat in one plain sentence. For a biologist, that is usually "these samples contain sequences matching X, which is consistent with but does not prove its presence".
+State the `cohort`, `tier` and filters used, the number of samples and studies, and the caveat in one plain sentence. For a biologist, that is usually "these samples contain sequences matching X, which is consistent with but does not prove its presence".
 
 ## Troubleshooting
 
 - Cohort is far smaller than expected: the study or sample was never scanned, so this is a floor.
-- 504 on a broad microbe query: narrow with organism or tissue and skip the retry.
-- 404 from a detections download: the study is not in the scanned set.
+- 504 timeout on a broad microbe query: narrow with `organism` or `tissue` and retry.
+- 404 on `get_project_single_cell`: the study is not in Pentimento.
 
 ## References
 
-- seqout Pentimento overview: https://seqout.org/mcp
+- seqout Pentimento documentation: https://seqout.org/mcp

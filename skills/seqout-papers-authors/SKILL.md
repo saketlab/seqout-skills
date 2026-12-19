@@ -13,7 +13,7 @@ metadata:
 
 ## Overview
 
-seqout links studies to PubMed records, so you can move in both directions: paper to data, and data to paper. It can also list who deposits data on a topic. Links exist only where a study is tied to a PubMed publication, so a study without a paper will not appear in any of these results.
+seqout links studies to PubMed records, so you can move in both directions: paper to data, and data to paper. It can also rank investigators who deposit data on a topic or in a country. Links exist only where a study is tied to a PubMed publication, so a study without a paper will not appear in any of these results.
 
 ## When to use
 
@@ -24,15 +24,15 @@ seqout links studies to PubMed records, so you can move in both directions: pape
 
 ## Workflow
 
-- Paper to datasets: `find_publication` with a PMID or DOI.
-- Author to datasets: `search_author_projects` returns project rows (search-card format) plus the author's institutes. Prefer it for "datasets by <name>".
-- Author to papers: `search_by_author` returns one row per PMID (title, journal, DOI, citations) with the linked accessions.
+- Paper to datasets: `find_publication` with a `pmid` or `doi`.
+- Author to datasets: `search_author_projects` returns project rows (default 50 in MCP) plus the author's institutes. Prefer it for "datasets by <name>".
+- Author to papers: `search_by_author` returns one row per PMID (title, journal, DOI, citations) with linked accessions.
 - Dataset to paper and citation: `get_project_cite`. `type=original` returns the earliest linked PMID and `type=all` returns every linked publication. `format=bibtex` returns plain BibTeX.
-- Related studies: `get_project_similar` for GSE or SRP accessions.
-- Search results already carry `publications`, `pmid`, `journal`, `doi`, `authors`, `citation_count` and `center_name`. Use `sortby=citations|journal|year` on `search_all` or `search_structured` to rank by them.
-- Investigators behind a topic: `get_search_investigators`. It ranks people for any search. `senior_only=true` ranks last authors (usually principal investigators) and false counts every author. Never pull `get_country_pis` and filter by topic yourself.
-- Investigators by country with no topic: `get_country_pis`, for "who deposits the most from <country>".
-- Valid filter values: `list_journals` and `list_centers`.
+- Related studies: `get_project_similar` for `GSE` or `SRP`/`ERP`/`DRP` accessions.
+- Search results already carry `publications`, `pmid`, `journal`, `doi`, `authors`, `citation_count` and `center_name`. Use `sortby=citations|journal|year` on `search_all` to rank by them (`search_structured` has no `sortby`).
+- Investigators behind a topic: `get_search_investigators` ranks people for any keyword/boolean query with archive, organism, assay or normalized country-name filters. `senior_only=true` ranks last authors (usually principal investigators) and `false` counts every author. Never pull `get_country_pis` and filter by topic yourself.
+- Investigators by country with no topic: `get_country_pis` (takes a normalized country name, not an ISO-2 code), for "who deposits the most from <country>".
+- Valid journal and center filter names: `list_filter_values(field="journal")` and `list_filter_values(field="center")`.
 
 ## Things to know
 
@@ -43,13 +43,13 @@ seqout links studies to PubMed records, so you can move in both directions: pape
 
 ## Example requests
 
-- "Which datasets belong to the paper with PMID [PMID], and what else has its senior author deposited?"
+- "Which datasets belong to the paper with PMID 34764296, and what else has its senior author deposited?"
 - "Give me BibTeX for the paper behind GSE123456."
 - "Who are the most active investigators for spatial transcriptomics in Germany?"
 
 ## Explaining results
 
-List paper title, journal, year, DOI, citation count and linked accessions in one table. Say when a lookup found nothing because no PubMed link exists, and that this does not mean no data exists. Suggest `seqout-find-datasets` for a keyword search in that case.
+List paper title, journal, year, DOI, citation count and linked accessions in one table. Say when a lookup found nothing because no PubMed link exists, and note that this does not mean no data exists. Suggest `seqout-find-datasets` for a keyword search in that case.
 
 ## Troubleshooting
 

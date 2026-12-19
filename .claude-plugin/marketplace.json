@@ -6,7 +6,7 @@
     {
       "name": "seqout",
       "source": "./",
-      "description": "seqout MCP server plus ten skills for finding, checking, downloading and summarizing public sequencing data."
+      "description": "seqout MCP server plus twelve skills for finding, checking, downloading, loading and summarizing public sequencing data."
     }
   ]
 }

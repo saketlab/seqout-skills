@@ -1,7 +1,7 @@
 {
   "name": "seqout",
   "version": "0.1.0",
-  "description": "Find, check, download and build cohorts from public sequencing datasets (GEO, SRA, ENA, DDBJ, ArrayExpress, GSA) with seqout.org. Covers accessions, diseases, tissues, single-cell, long-read, microbes, papers and archive trends.",
+  "description": "Find, check, download, load and build cohorts from public sequencing datasets (GEO, SRA, ENA, DDBJ, ArrayExpress, GSA) with seqout.org. Covers accessions, diseases, tissues, single-cell, spatial, long-read, perturbations, microbes, papers, archive trends, counts matrices and CLI/Parquet workflows.",
   "author": {
     "name": "Saket Lab"
   },
@@ -13,7 +13,9 @@
     "genomics",
     "geo",
     "sra",
-    "mcp"
+    "mcp",
+    "single-cell",
+    "spatial"
   ],
   "privacyPolicyUrl": "https://seqout.org/privacy",
   "documentationUrl": "https://seqout.org/faq",
